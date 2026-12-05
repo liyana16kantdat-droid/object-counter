@@ -3,18 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Smart Object Counter</title>
-  <!-- TensorFlow.js & COCO-SSD for AI General Object Detection -->
+  <title>Smart Object Counter v1.1</title>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
   <style>
     :root {
       --primary: #1a8cff;
       --bg-dark: #0f172a;
-      --panel-bg: rgba(15, 23, 42, 0.88);
+      --panel-bg: rgba(15, 23, 42, 0.9);
       --text-light: #f8fafc;
       --accent: #22c55e;
-      --danger: #ef4444;
     }
 
     * {
@@ -35,7 +33,6 @@
       flex-direction: column;
     }
 
-    /* Top Bar */
     .top-bar {
       position: absolute;
       top: 0;
@@ -46,22 +43,21 @@
       justify-content: space-between;
       align-items: center;
       padding: 12px 16px;
-      background: linear-gradient(to bottom, rgba(0,0,0,0.8), transparent);
+      background: linear-gradient(to bottom, rgba(0,0,0,0.82), transparent);
     }
 
     .icon-btn {
       width: 42px;
       height: 42px;
       border-radius: 50%;
-      border: 1px solid rgba(255,255,255,0.2);
-      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(15, 23, 42, 0.75);
       color: #fff;
       font-size: 18px;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      backdrop-filter: blur(6px);
     }
 
     .icon-btn.active {
@@ -71,12 +67,11 @@
     }
 
     .count-badge {
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.88);
       border: 2px solid var(--primary);
-      padding: 6px 20px;
+      padding: 6px 22px;
       border-radius: 999px;
       text-align: center;
-      backdrop-filter: blur(8px);
       box-shadow: 0 4px 15px rgba(0,0,0,0.5);
     }
 
@@ -95,16 +90,12 @@
       line-height: 1.1;
     }
 
-    /* Camera Viewport */
     .viewport {
       position: relative;
       flex: 1;
       width: 100%;
       height: 100%;
       background: #000;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       overflow: hidden;
     }
 
@@ -120,14 +111,13 @@
       cursor: crosshair;
     }
 
-    /* Status Toast */
     .status-pill {
       position: absolute;
       top: 76px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 15;
-      background: rgba(0,0,0,0.7);
+      background: rgba(0,0,0,0.72);
       color: #e2e8f0;
       font-size: 12px;
       padding: 5px 14px;
@@ -137,7 +127,6 @@
       border: 1px solid rgba(255,255,255,0.12);
     }
 
-    /* Bottom Controls */
     .bottom-panel {
       position: absolute;
       bottom: 0;
@@ -152,12 +141,10 @@
       border-top: 1px solid rgba(255,255,255,0.12);
     }
 
-    /* Mode Selector Pills */
     .mode-row {
       display: flex;
       gap: 8px;
       margin-bottom: 12px;
-      overflow-x: auto;
     }
 
     .mode-btn {
@@ -170,19 +157,15 @@
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
-      white-space: nowrap;
       text-align: center;
-      transition: 0.2s;
     }
 
     .mode-btn.active {
       background: var(--primary);
       color: #fff;
       border-color: var(--primary);
-      box-shadow: 0 2px 10px rgba(26, 140, 255, 0.4);
     }
 
-    /* Sliders */
     .sliders {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -202,10 +185,8 @@
       width: 100%;
       accent-color: var(--primary);
       height: 5px;
-      border-radius: 5px;
     }
 
-    /* Action Buttons */
     .action-row {
       display: flex;
       align-items: center;
@@ -243,7 +224,6 @@
       flex: 0.7;
     }
 
-    /* Start Screen Overlay */
     #startScreen {
       position: fixed;
       inset: 0;
@@ -266,7 +246,6 @@
       align-items: center;
       justify-content: center;
       margin-bottom: 20px;
-      box-shadow: 0 10px 25px rgba(26, 140, 255, 0.45);
     }
 
     .dots-icon {
@@ -283,19 +262,8 @@
     .dots-icon span:nth-child(1),
     .dots-icon span:nth-child(3) { opacity: 0; }
 
-    #startScreen h1 {
-      font-size: 28px;
-      margin-bottom: 8px;
-      letter-spacing: 0.5px;
-    }
-
-    #startScreen p {
-      color: #94a3b8;
-      font-size: 14px;
-      max-width: 320px;
-      margin-bottom: 28px;
-      line-height: 1.5;
-    }
+    #startScreen h1 { font-size: 28px; margin-bottom: 8px; }
+    #startScreen p { color: #94a3b8; font-size: 14px; max-width: 320px; margin-bottom: 28px; line-height: 1.5; }
 
     .start-btn {
       background: var(--primary);
@@ -306,13 +274,11 @@
       font-size: 16px;
       font-weight: 700;
       cursor: pointer;
-      box-shadow: 0 8px 20px rgba(26, 140, 255, 0.4);
     }
   </style>
 </head>
 <body>
 
-  <!-- Start Screen -->
   <div id="startScreen">
     <div class="logo-box">
       <div class="dots-icon">
@@ -322,11 +288,10 @@
       </div>
     </div>
     <h1>COUNT</h1>
-    <p>Count pipes, pills, fruits, stones, or any objects automatically via live camera.</p>
+    <p>Live camera object counter with freeze & tap fine-tuning.</p>
     <button class="start-btn" onclick="startCamera()">Start Live Camera</button>
   </div>
 
-  <!-- Top Controls -->
   <div class="top-bar">
     <button class="icon-btn" id="torchBtn" onclick="toggleTorch()" title="Flash">⚡</button>
     <div class="count-badge">
@@ -338,14 +303,12 @@
 
   <div class="status-pill" id="statusPill">Ready • Point camera at objects</div>
 
-  <!-- Camera & Detection Canvas -->
   <div class="viewport">
     <video id="video" playsinline autoplay muted></video>
     <canvas id="procCanvas" style="display:none;"></canvas>
     <canvas id="overlayCanvas"></canvas>
   </div>
 
-  <!-- Bottom Control Panel -->
   <div class="bottom-panel">
     <div class="mode-row">
       <button class="mode-btn active" data-mode="universal" onclick="setMode('universal', this)">Any Objects</button>
@@ -355,12 +318,12 @@
 
     <div class="sliders" id="sliderControls">
       <div class="slider-group">
-        <label><span>Sensitivity</span><span id="sensVal">55</span></label>
-        <input type="range" id="sensSlider" min="15" max="90" value="55" oninput="updateSliders()" />
+        <label><span>Sensitivity</span><span id="sensVal">50</span></label>
+        <input type="range" id="sensSlider" min="15" max="90" value="50" oninput="updateSliders()" />
       </div>
       <div class="slider-group">
         <label><span>Object Size</span><span id="sizeVal">Medium</span></label>
-        <input type="range" id="sizeSlider" min="1" max="5" value="3" oninput="updateSliders()" />
+        <input type="range" id="sizeSlider" min="1" max="5" value="2" oninput="updateSliders()" />
       </div>
     </div>
 
@@ -381,17 +344,16 @@
     let stream = null;
     let facingMode = 'environment';
     let torchOn = false;
-    let currentMode = 'universal'; // 'universal', 'round', 'ai'
+    let currentMode = 'universal';
     let isFrozen = false;
     let frozenImage = null;
-    let detectedPoints = []; // {x, y, r, label}
+    let detectedPoints = [];
     let cocoModel = null;
     let isModelLoading = false;
     let lastDetectTime = 0;
 
-    // Sliders
-    let sensitivity = 55;
-    let sizeLevel = 3;
+    let sensitivity = 50;
+    let sizeLevel = 2;
 
     function updateSliders() {
       sensitivity = parseInt(document.getElementById('sensSlider').value);
@@ -404,16 +366,10 @@
 
     async function startCamera() {
       document.getElementById('startScreen').style.display = 'none';
-      if (stream) {
-        stream.getTracks().forEach(t => t.stop());
-      }
+      if (stream) stream.getTracks().forEach(t => t.stop());
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: facingMode,
-            width: { ideal: 1280 },
-            height: { ideal: 720 }
-          },
+          video: { facingMode: facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
           audio: false
         });
         video.srcObject = stream;
@@ -421,7 +377,7 @@
         resizeCanvases();
         requestAnimationFrame(processLoop);
       } catch (err) {
-        alert('Camera access error: ' + err.message + '\nPlease allow camera permission and use HTTPS.');
+        alert('Camera error: ' + err.message);
       }
     }
 
@@ -436,9 +392,9 @@
     async function toggleTorch() {
       if (!stream) return;
       const track = stream.getVideoTracks()[0];
-      const capabilities = track.getCapabilities ? track.getCapabilities() : {};
-      if (!capabilities.torch) {
-        showStatus('Flash not supported on this camera');
+      const caps = track.getCapabilities ? track.getCapabilities() : {};
+      if (!caps.torch) {
+        showStatus('Flash not supported');
         return;
       }
       torchOn = !torchOn;
@@ -449,7 +405,14 @@
     function resizeCanvases() {
       overlayCanvas.width = overlayCanvas.clientWidth;
       overlayCanvas.height = overlayCanvas.clientHeight;
+      updateSliderLabelsInit();
     }
+
+    function updateSliderLabelsInit() {
+      const labels = ['Tiny', 'Small', 'Medium', 'Large', 'XL'];
+      document.getElementById('sizeVal').textContent = labels[sizeLevel - 1];
+    }
+
     window.addEventListener('resize', resizeCanvases);
 
     async function setMode(mode, btn) {
@@ -462,16 +425,15 @@
         sliderBox.style.opacity = '0.4';
         if (!cocoModel && !isModelLoading) {
           isModelLoading = true;
-          showStatus('Loading AI model... please wait');
+          showStatus('Loading AI model...');
           cocoModel = await cocoSsd.load();
           isModelLoading = false;
-          showStatus('AI Model Ready!');
+          showStatus('AI Ready!');
         }
       } else {
         sliderBox.style.opacity = '1';
-        showStatus(mode === 'round' ? 'Mode: Pipes & Round Objects' : 'Mode: Any Stacked Objects');
+        showStatus(mode === 'round' ? 'Mode: Pipes & Round' : 'Mode: Any Objects');
       }
-
       if (isFrozen) runSingleDetectionOnFrozen();
     }
 
@@ -479,11 +441,9 @@
       document.getElementById('statusPill').textContent = msg;
     }
 
-    // Main Live Loop
     async function processLoop(timestamp) {
       if (!isFrozen && video.readyState === video.HAVE_ENOUGH_DATA) {
-        // Throttle detection slightly for smooth 60fps UI & battery saving
-        const interval = currentMode === 'ai' ? 250 : 120;
+        const interval = currentMode === 'ai' ? 250 : 130;
         if (timestamp - lastDetectTime > interval) {
           lastDetectTime = timestamp;
           await detectFromSource(video);
@@ -493,57 +453,91 @@
       requestAnimationFrame(processLoop);
     }
 
+    // Account for CSS object-fit: cover cropping so points match visible screen
+    function mapNormalizedToCoverScreen(nx, ny, srcW, srcH, dstW, dstH) {
+      const scale = Math.max(dstW / srcW, dstH / srcH);
+      const drawW = srcW * scale;
+      const drawH = srcH * scale;
+      const offsetX = (dstW - drawW) / 2;
+      const offsetY = (dstH - drawH) / 2;
+
+      const screenX = offsetX + nx * drawW;
+      const screenY = offsetY + ny * drawH;
+      return {
+        sx: screenX / dstW,
+        sy: screenY / dstH,
+        inView: screenX >= 12 && screenX <= dstW - 12 && screenY >= 12 && screenY <= dstH - 12
+      };
+    }
+
     async function detectFromSource(source) {
       const vw = source.videoWidth || source.width;
       const vh = source.videoHeight || source.height;
       if (!vw || !vh) return;
 
+      const cw = overlayCanvas.width || 1;
+      const ch = overlayCanvas.height || 1;
+      let rawPoints = [];
+
       if (currentMode === 'ai') {
         if (!cocoModel) return;
-        const predictions = await cocoModel.detect(source, 50, (100 - sensitivity) / 100);
-        detectedPoints = predictions.map(p => ({
-          x: (p.bbox[0] + p.bbox[2] / 2) / vw,
-          y: (p.bbox[1] + p.bbox[3] / 2) / vh,
-          r: Math.max(p.bbox[2], p.bbox[3]) / (2 * vw),
-          label: p.class
+        const minScore = Math.max(0.2, (105 - sensitivity) / 100);
+        const predictions = await cocoModel.detect(source, 50, minScore);
+        rawPoints = predictions.map(p => ({
+          nx: (p.bbox[0] + p.bbox[2] / 2) / vw,
+          ny: (p.bbox[1] + p.bbox[3] / 2) / vh
         }));
       } else {
-        // Fast Blob / Shape / Circle Detector on downscaled canvas
         const scaleW = 240;
         const scaleH = Math.round((vh / vw) * scaleW);
         procCanvas.width = scaleW;
         procCanvas.height = scaleH;
         procCtx.drawImage(source, 0, 0, scaleW, scaleH);
-
         const imgData = procCtx.getImageData(0, 0, scaleW, scaleH);
-        detectedPoints = findObjectsFast(imgData.data, scaleW, scaleH, currentMode === 'round');
+        rawPoints = findObjectsFast(imgData.data, scaleW, scaleH, currentMode === 'round');
       }
 
+      // Map to cover viewport & filter points actually visible inside screen
+      const mapped = [];
+      for (const pt of rawPoints) {
+        const m = mapNormalizedToCoverScreen(pt.nx, pt.ny, vw, vh, cw, ch);
+        if (m.inView) {
+          mapped.push({ x: m.sx, y: m.sy });
+        }
+      }
+
+      // Merge points that are too close to prevent duplicate tags on same object
+      const minDistNorm = currentMode === 'round' ? 0.045 : (0.04 + sizeLevel * 0.012);
+      const merged = [];
+      for (const p of mapped) {
+        const tooClose = merged.some(existing => Math.hypot(existing.x - p.x, existing.y - p.y) < minDistNorm);
+        if (!tooClose) {
+          merged.push(p);
+        }
+      }
+
+      merged.sort((a, b) => (Math.abs(a.y - b.y) > 0.04 ? a.y - b.y : a.x - b.x));
+      detectedPoints = merged;
+
+      // Keep Total Count strictly equal to visible drawn tags
       document.getElementById('totalCount').textContent = detectedPoints.length;
     }
 
-    // Fast Connected-Component & Local Maxima Detector
     function findObjectsFast(data, w, h, enforceRound) {
       const gray = new Uint8Array(w * h);
-      let sum = 0;
-
-      // 1. Convert to grayscale
       for (let i = 0, j = 0; i < data.length; i += 4, j++) {
-        const g = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) | 0;
-        gray[j] = g;
-        sum += g;
+        gray[j] = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) | 0;
       }
 
-      // 2. Adaptive Local Thresholding (handles shadows & uneven lighting)
       const blur = new Uint8Array(w * h);
-      const win = sizeLevel * 3 + 4;
+      const win = Math.max(3, sizeLevel * 2 + 2);
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           let localSum = 0, count = 0;
-          for (let dy = -win; dy <= win; dy += 3) {
+          for (let dy = -win; dy <= win; dy += 2) {
             const ny = y + dy;
             if (ny < 0 || ny >= h) continue;
-            for (let dx = -win; dx <= win; dx += 3) {
+            for (let dx = -win; dx <= win; dx += 2) {
               const nx = x + dx;
               if (nx < 0 || nx >= w) continue;
               localSum += gray[ny * w + nx];
@@ -554,20 +548,18 @@
         }
       }
 
-      const diffThresh = Math.max(6, Math.round((100 - sensitivity) * 0.45));
+      const diffThresh = Math.max(7, Math.round((100 - sensitivity) * 0.42));
       const binary = new Uint8Array(w * h);
       for (let i = 0; i < gray.length; i++) {
-        // Detect bright objects on darker background OR dark holes (like pipe openings)
         if (Math.abs(gray[i] - blur[i]) > diffThresh) {
           binary[i] = 1;
         }
       }
 
-      // 3. Connected Components Labeling (BFS)
       const visited = new Uint8Array(w * h);
       const results = [];
-      const minAreaMap = [6, 14, 28, 55, 100];
-      const maxAreaMap = [400, 1200, 3000, 6000, 12000];
+      const minAreaMap = [4, 10, 22, 45, 85];
+      const maxAreaMap = [350, 950, 2400, 5000, 10000];
       const minArea = minAreaMap[sizeLevel - 1];
       const maxArea = maxAreaMap[sizeLevel - 1];
 
@@ -600,14 +592,10 @@
               if (cy < minY) minY = cy;
               if (cy > maxY) maxY = cy;
 
-              // 4-neighbors
-              const neighbors = [
-                [cx + 1, cy], [cx - 1, cy],
-                [cx, cy + 1], [cx, cy - 1]
-              ];
+              const nbs = [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]];
               for (let n = 0; n < 4; n++) {
-                const nx = neighbors[n][0];
-                const ny = neighbors[n][1];
+                const nx = nbs[n][0];
+                const ny = nbs[n][1];
                 if (nx >= 1 && nx < w - 1 && ny >= 1 && ny < h - 1) {
                   const nIdx = ny * w + nx;
                   if (binary[nIdx] === 1 && visited[nIdx] === 0) {
@@ -627,32 +615,19 @@
               const fillRatio = area / (bw * bh);
 
               if (enforceRound) {
-                // Filter for roughly circular/compact shapes
                 if (aspect < 0.55 || aspect > 1.8 || fillRatio < 0.42) continue;
               } else {
                 if (aspect < 0.25 || aspect > 4.0) continue;
               }
 
-              results.push({
-                x: (sumX / area) / w,
-                y: (sumY / area) / h,
-                r: Math.max(bw, bh) / (2 * w)
-              });
+              results.push({ nx: (sumX / area) / w, ny: (sumY / area) / h });
             }
           }
         }
       }
-
-      // Sort top-to-bottom, left-to-right for clean numbering
-      results.sort((a, b) => {
-        if (Math.abs(a.y - b.y) > 0.04) return a.y - b.y;
-        return a.x - b.x;
-      });
-
       return results;
     }
 
-    // Draw Number Badges on Overlay Canvas
     function drawOverlay() {
       const cw = overlayCanvas.width;
       const ch = overlayCanvas.height;
@@ -667,31 +642,30 @@
         const py = pt.y * ch;
         const num = idx + 1;
 
-        // Subtle bounding ring
         overlayCtx.beginPath();
         overlayCtx.arc(px, py, 16, 0, Math.PI * 2);
         overlayCtx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
         overlayCtx.lineWidth = 2;
         overlayCtx.stroke();
 
-        // Dark pill badge like screenshot
         overlayCtx.beginPath();
         overlayCtx.arc(px, py, 13, 0, Math.PI * 2);
-        overlayCtx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        overlayCtx.fillStyle = 'rgba(15, 23, 42, 0.9)';
         overlayCtx.fill();
 
-        // Number Text
         overlayCtx.fillStyle = '#ffffff';
         overlayCtx.font = 'bold 12px sans-serif';
         overlayCtx.textAlign = 'center';
         overlayCtx.textBaseline = 'middle';
         overlayCtx.fillText(num, px, py);
       });
+
+      document.getElementById('totalCount').textContent = detectedPoints.length;
     }
 
     function drawCoverImage(ctx, img, cw, ch) {
-      const iw = img.width;
-      const ih = img.height;
+      const iw = img.videoWidth || img.width;
+      const ih = img.videoHeight || img.height;
       const scale = Math.max(cw / iw, ch / ih);
       const nw = iw * scale;
       const nh = ih * scale;
@@ -700,13 +674,11 @@
       ctx.drawImage(img, ox, oy, nw, nh);
     }
 
-    // Freeze / Unfreeze for Tap Editing
     function toggleFreeze() {
       const btn = document.getElementById('freezeBtn');
       const clearBtn = document.getElementById('clearBtn');
 
       if (!isFrozen) {
-        // Capture current video frame
         const snap = document.createElement('canvas');
         snap.width = video.videoWidth;
         snap.height = video.videoHeight;
@@ -736,7 +708,6 @@
       drawOverlay();
     }
 
-    // Tap to Add or Remove when Frozen
     overlayCanvas.addEventListener('click', (e) => {
       if (!isFrozen) {
         showStatus('Tap "Freeze & Edit" first to add/remove points');
@@ -746,31 +717,22 @@
       const clickX = (e.clientX - rect.left) / rect.width;
       const clickY = (e.clientY - rect.top) / rect.height;
 
-      // Check if user tapped near an existing number to remove it
       const hitRadius = 24 / rect.width;
-      const existingIdx = detectedPoints.findIndex(pt => {
-        const dx = pt.x - clickX;
-        const dy = pt.y - clickY;
-        return Math.hypot(dx, dy) < hitRadius;
-      });
+      const existingIdx = detectedPoints.findIndex(pt => Math.hypot(pt.x - clickX, pt.y - clickY) < hitRadius);
 
       if (existingIdx !== -1) {
         detectedPoints.splice(existingIdx, 1);
       } else {
-        detectedPoints.push({ x: clickX, y: clickY, r: 0.02 });
+        detectedPoints.push({ x: clickX, y: clickY });
       }
-
-      document.getElementById('totalCount').textContent = detectedPoints.length;
       drawOverlay();
     });
 
     function clearPoints() {
       detectedPoints = [];
-      document.getElementById('totalCount').textContent = '0';
       drawOverlay();
     }
 
-    // Save Snapshot with Numbers
     function saveSnapshot() {
       const out = document.createElement('canvas');
       out.width = overlayCanvas.width;
@@ -784,9 +746,8 @@
       }
       oCtx.drawImage(overlayCanvas, 0, 0);
 
-      // Add Total Count Watermark
-      oCtx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-      oCtx.fillRect(16, 16, 170, 44);
+      oCtx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      oCtx.fillRect(16, 16, 175, 44);
       oCtx.fillStyle = '#fff';
       oCtx.font = 'bold 18px sans-serif';
       oCtx.fillText('Total Count: ' + detectedPoints.length, 28, 44);
