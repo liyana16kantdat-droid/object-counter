@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Smart Object Counter</title>
+  <!-- TensorFlow.js & COCO-SSD for AI General Object Detection -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+  <style>
+    :root {
+      --primary: #1a8cff;
+      --bg-dark: #0f172a;
+      --panel-bg: rgba(15, 23, 42, 0.88);
+      --text-light: #f8fafc;
+      --accent: #22c55e;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: #000;
+      color: var(--text-light);
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.8), transparent);
+    }
+
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(15, 23, 42, 0.7);
+      color: #fff;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+    }
+
+    .icon-btn.active {
+      background: #facc15;
+      color: #000;
+      border-color: #facc15;
+    }
+
+    .count-badge {
+      background: rgba(15, 23, 42, 0.85);
+      border: 2px solid var(--primary);
+      padding: 6px 20px;
+      border-radius: 999px;
+      text-align: center;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    }
+
+    .count-badge span {
+      display: block;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #94a3b8;
+    }
+
+    .count-badge strong {
+      font-size: 26px;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.1;
+    }
+
+    /* Camera Viewport */
+    .viewport {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    video, canvas {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    #overlayCanvas {
+      z-index: 10;
+      cursor: crosshair;
+    }
+
+    /* Status Toast */
+    .status-pill {
+      position: absolute;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      background: rgba(0,0,0,0.7);
+      color: #e2e8f0;
+      font-size: 12px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      white-space: nowrap;
+      pointer-events: none;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+
+    /* Bottom Controls */
+    .bottom-panel {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      border-top-left-radius: 22px;
+      border-top-right-radius: 22px;
+      padding: 14px 16px 20px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+    }
+
+    /* Mode Selector Pills */
+    .mode-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      overflow-x: auto;
+    }
+
+    .mode-btn {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.06);
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      text-align: center;
+      transition: 0.2s;
+    }
+
+    .mode-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      box-shadow: 0 2px 10px rgba(26, 140, 255, 0.4);
+    }
+
+    /* Sliders */
+    .sliders {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .slider-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      height: 5px;
+      border-radius: 5px;
+    }
+
+    /* Action Buttons */
+    .action-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 12px;
+      border-radius: 14px;
+      border: none;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-freeze {
+      background: var(--accent);
+      color: #052e16;
+    }
+
+    .btn-freeze.frozen {
+      background: #f59e0b;
+      color: #451a03;
+    }
+
+    .btn-secondary {
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      flex: 0.7;
+    }
+
+    /* Start Screen Overlay */
+    #startScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: linear-gradient(160deg, #0f172a, #1e293b);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .logo-box {
+      width: 78px;
+      height: 78px;
+      border-radius: 22px;
+      background: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 25px rgba(26, 140, 255, 0.45);
+    }
+
+    .dots-icon {
+      display: grid;
+      grid-template-columns: repeat(3, 12px);
+      gap: 5px;
+    }
+    .dots-icon span {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #fff;
+    }
+    .dots-icon span:nth-child(1),
+    .dots-icon span:nth-child(3) { opacity: 0; }
+
+    #startScreen h1 {
+      font-size: 28px;
+      margin-bottom: 8px;
+      letter-spacing: 0.5px;
+    }
+
+    #startScreen p {
+      color: #94a3b8;
+      font-size: 14px;
+      max-width: 320px;
+      margin-bottom: 28px;
+      line-height: 1.5;
+    }
+
+    .start-btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 15px 34px;
+      border-radius: 999px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(26, 140, 255, 0.4);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Start Screen -->
+  <div id="startScreen">
+    <div class="logo-box">
+      <div class="dots-icon">
+        <span></span><span></span><span></span>
+        <span></span><span></span><span></span>
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+    <h1>COUNT</h1>
+    <p>Count pipes, pills, fruits, stones, or any objects automatically via live camera.</p>
+    <button class="start-btn" onclick="startCamera()">Start Live Camera</button>
+  </div>
+
+  <!-- Top Controls -->
+  <div class="top-bar">
+    <button class="icon-btn" id="torchBtn" onclick="toggleTorch()" title="Flash">⚡</button>
+    <div class="count-badge">
+      <span>Total Count</span>
+      <strong id="totalCount">0</strong>
+    </div>
+    <button class="icon-btn" onclick="switchCamera()" title="Switch Camera">🔄</button>
+  </div>
+
+  <div class="status-pill" id="statusPill">Ready • Point camera at objects</div>
+
+  <!-- Camera & Detection Canvas -->
+  <div class="viewport">
+    <video id="video" playsinline autoplay muted></video>
+    <canvas id="procCanvas" style="display:none;"></canvas>
+    <canvas id="overlayCanvas"></canvas>
+  </div>
+
+  <!-- Bottom Control Panel -->
+  <div class="bottom-panel">
+    <div class="mode-row">
+      <button class="mode-btn active" data-mode="universal" onclick="setMode('universal', this)">Any Objects</button>
+      <button class="mode-btn" data-mode="round" onclick="setMode('round', this)">Pipes / Round</button>
+      <button class="mode-btn" data-mode="ai" onclick="setMode('ai', this)">AI Smart</button>
+    </div>
+
+    <div class="sliders" id="sliderControls">
+      <div class="slider-group">
+        <label><span>Sensitivity</span><span id="sensVal">55</span></label>
+        <input type="range" id="sensSlider" min="15" max="90" value="55" oninput="updateSliders()" />
+      </div>
+      <div class="slider-group">
+        <label><span>Object Size</span><span id="sizeVal">Medium</span></label>
+        <input type="range" id="sizeSlider" min="1" max="5" value="3" oninput="updateSliders()" />
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button class="btn btn-freeze" id="freezeBtn" onclick="toggleFreeze()">⏸ Freeze & Edit</button>
+      <button class="btn btn-secondary" id="clearBtn" onclick="clearPoints()" style="display:none;">🗑 Clear</button>
+      <button class="btn btn-secondary" onclick="saveSnapshot()">💾 Save</button>
+    </div>
+  </div>
+
+  <script>
+    const video = document.getElementById('video');
+    const procCanvas = document.getElementById('procCanvas');
+    const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
+    const overlayCanvas = document.getElementById('overlayCanvas');
+    const overlayCtx = overlayCanvas.getContext('2d');
+
+    let stream = null;
+    let facingMode = 'environment';
+    let torchOn = false;
+    let currentMode = 'universal'; // 'universal', 'round', 'ai'
+    let isFrozen = false;
+    let frozenImage = null;
+    let detectedPoints = []; // {x, y, r, label}
+    let cocoModel = null;
+    let isModelLoading = false;
+    let lastDetectTime = 0;
+
+    // Sliders
+    let sensitivity = 55;
+    let sizeLevel = 3;
+
+    function updateSliders() {
+      sensitivity = parseInt(document.getElementById('sensSlider').value);
+      sizeLevel = parseInt(document.getElementById('sizeSlider').value);
+      document.getElementById('sensVal').textContent = sensitivity;
+      const labels = ['Tiny', 'Small', 'Medium', 'Large', 'XL'];
+      document.getElementById('sizeVal').textContent = labels[sizeLevel - 1];
+      if (isFrozen) runSingleDetectionOnFrozen();
+    }
+
+    async function startCamera() {
+      document.getElementById('startScreen').style.display = 'none';
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: facingMode,
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
+          audio: false
+        });
+        video.srcObject = stream;
+        await video.play();
+        resizeCanvases();
+        requestAnimationFrame(processLoop);
+      } catch (err) {
+        alert('Camera access error: ' + err.message + '\nPlease allow camera permission and use HTTPS.');
+      }
+    }
+
+    function switchCamera() {
+      facingMode = facingMode === 'environment' ? 'user' : 'environment';
+      torchOn = false;
+      document.getElementById('torchBtn').classList.remove('active');
+      if (isFrozen) toggleFreeze();
+      startCamera();
+    }
+
+    async function toggleTorch() {
+      if (!stream) return;
+      const track = stream.getVideoTracks()[0];
+      const capabilities = track.getCapabilities ? track.getCapabilities() : {};
+      if (!capabilities.torch) {
+        showStatus('Flash not supported on this camera');
+        return;
+      }
+      torchOn = !torchOn;
+      await track.applyConstraints({ advanced: [{ torch: torchOn }] });
+      document.getElementById('torchBtn').classList.toggle('active', torchOn);
+    }
+
+    function resizeCanvases() {
+      overlayCanvas.width = overlayCanvas.clientWidth;
+      overlayCanvas.height = overlayCanvas.clientHeight;
+    }
+    window.addEventListener('resize', resizeCanvases);
+
+    async function setMode(mode, btn) {
+      currentMode = mode;
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      const sliderBox = document.getElementById('sliderControls');
+      if (mode === 'ai') {
+        sliderBox.style.opacity = '0.4';
+        if (!cocoModel && !isModelLoading) {
+          isModelLoading = true;
+          showStatus('Loading AI model... please wait');
+          cocoModel = await cocoSsd.load();
+          isModelLoading = false;
+          showStatus('AI Model Ready!');
+        }
+      } else {
+        sliderBox.style.opacity = '1';
+        showStatus(mode === 'round' ? 'Mode: Pipes & Round Objects' : 'Mode: Any Stacked Objects');
+      }
+
+      if (isFrozen) runSingleDetectionOnFrozen();
+    }
+
+    function showStatus(msg) {
+      document.getElementById('statusPill').textContent = msg;
+    }
+
+    // Main Live Loop
+    async function processLoop(timestamp) {
+      if (!isFrozen && video.readyState === video.HAVE_ENOUGH_DATA) {
+        // Throttle detection slightly for smooth 60fps UI & battery saving
+        const interval = currentMode === 'ai' ? 250 : 120;
+        if (timestamp - lastDetectTime > interval) {
+          lastDetectTime = timestamp;
+          await detectFromSource(video);
+          drawOverlay();
+        }
+      }
+      requestAnimationFrame(processLoop);
+    }
+
+    async function detectFromSource(source) {
+      const vw = source.videoWidth || source.width;
+      const vh = source.videoHeight || source.height;
+      if (!vw || !vh) return;
+
+      if (currentMode === 'ai') {
+        if (!cocoModel) return;
+        const predictions = await cocoModel.detect(source, 50, (100 - sensitivity) / 100);
+        detectedPoints = predictions.map(p => ({
+          x: (p.bbox[0] + p.bbox[2] / 2) / vw,
+          y: (p.bbox[1] + p.bbox[3] / 2) / vh,
+          r: Math.max(p.bbox[2], p.bbox[3]) / (2 * vw),
+          label: p.class
+        }));
+      } else {
+        // Fast Blob / Shape / Circle Detector on downscaled canvas
+        const scaleW = 240;
+        const scaleH = Math.round((vh / vw) * scaleW);
+        procCanvas.width = scaleW;
+        procCanvas.height = scaleH;
+        procCtx.drawImage(source, 0, 0, scaleW, scaleH);
+
+        const imgData = procCtx.getImageData(0, 0, scaleW, scaleH);
+        detectedPoints = findObjectsFast(imgData.data, scaleW, scaleH, currentMode === 'round');
+      }
+
+      document.getElementById('totalCount').textContent = detectedPoints.length;
+    }
+
+    // Fast Connected-Component & Local Maxima Detector
+    function findObjectsFast(data, w, h, enforceRound) {
+      const gray = new Uint8Array(w * h);
+      let sum = 0;
+
+      // 1. Convert to grayscale
+      for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+        const g = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) | 0;
+        gray[j] = g;
+        sum += g;
+      }
+
+      // 2. Adaptive Local Thresholding (handles shadows & uneven lighting)
+      const blur = new Uint8Array(w * h);
+      const win = sizeLevel * 3 + 4;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          let localSum = 0, count = 0;
+          for (let dy = -win; dy <= win; dy += 3) {
+            const ny = y + dy;
+            if (ny < 0 || ny >= h) continue;
+            for (let dx = -win; dx <= win; dx += 3) {
+              const nx = x + dx;
+              if (nx < 0 || nx >= w) continue;
+              localSum += gray[ny * w + nx];
+              count++;
+            }
+          }
+          blur[y * w + x] = (localSum / count) | 0;
+        }
+      }
+
+      const diffThresh = Math.max(6, Math.round((100 - sensitivity) * 0.45));
+      const binary = new Uint8Array(w * h);
+      for (let i = 0; i < gray.length; i++) {
+        // Detect bright objects on darker background OR dark holes (like pipe openings)
+        if (Math.abs(gray[i] - blur[i]) > diffThresh) {
+          binary[i] = 1;
+        }
+      }
+
+      // 3. Connected Components Labeling (BFS)
+      const visited = new Uint8Array(w * h);
+      const results = [];
+      const minAreaMap = [6, 14, 28, 55, 100];
+      const maxAreaMap = [400, 1200, 3000, 6000, 12000];
+      const minArea = minAreaMap[sizeLevel - 1];
+      const maxArea = maxAreaMap[sizeLevel - 1];
+
+      const queueX = new Int16Array(w * h);
+      const queueY = new Int16Array(w * h);
+
+      for (let y = 2; y < h - 2; y++) {
+        for (let x = 2; x < w - 2; x++) {
+          const idx = y * w + x;
+          if (binary[idx] === 1 && visited[idx] === 0) {
+            let head = 0, tail = 0;
+            queueX[tail] = x;
+            queueY[tail] = y;
+            tail++;
+            visited[idx] = 1;
+
+            let sumX = 0, sumY = 0, area = 0;
+            let minX = x, maxX = x, minY = y, maxY = y;
+
+            while (head < tail) {
+              const cx = queueX[head];
+              const cy = queueY[head];
+              head++;
+
+              sumX += cx;
+              sumY += cy;
+              area++;
+              if (cx < minX) minX = cx;
+              if (cx > maxX) maxX = cx;
+              if (cy < minY) minY = cy;
+              if (cy > maxY) maxY = cy;
+
+              // 4-neighbors
+              const neighbors = [
+                [cx + 1, cy], [cx - 1, cy],
+                [cx, cy + 1], [cx, cy - 1]
+              ];
+              for (let n = 0; n < 4; n++) {
+                const nx = neighbors[n][0];
+                const ny = neighbors[n][1];
+                if (nx >= 1 && nx < w - 1 && ny >= 1 && ny < h - 1) {
+                  const nIdx = ny * w + nx;
+                  if (binary[nIdx] === 1 && visited[nIdx] === 0) {
+                    visited[nIdx] = 1;
+                    queueX[tail] = nx;
+                    queueY[tail] = ny;
+                    tail++;
+                  }
+                }
+              }
+            }
+
+            if (area >= minArea && area <= maxArea) {
+              const bw = maxX - minX + 1;
+              const bh = maxY - minY + 1;
+              const aspect = bw / bh;
+              const fillRatio = area / (bw * bh);
+
+              if (enforceRound) {
+                // Filter for roughly circular/compact shapes
+                if (aspect < 0.55 || aspect > 1.8 || fillRatio < 0.42) continue;
+              } else {
+                if (aspect < 0.25 || aspect > 4.0) continue;
+              }
+
+              results.push({
+                x: (sumX / area) / w,
+                y: (sumY / area) / h,
+                r: Math.max(bw, bh) / (2 * w)
+              });
+            }
+          }
+        }
+      }
+
+      // Sort top-to-bottom, left-to-right for clean numbering
+      results.sort((a, b) => {
+        if (Math.abs(a.y - b.y) > 0.04) return a.y - b.y;
+        return a.x - b.x;
+      });
+
+      return results;
+    }
+
+    // Draw Number Badges on Overlay Canvas
+    function drawOverlay() {
+      const cw = overlayCanvas.width;
+      const ch = overlayCanvas.height;
+      overlayCtx.clearRect(0, 0, cw, ch);
+
+      if (isFrozen && frozenImage) {
+        drawCoverImage(overlayCtx, frozenImage, cw, ch);
+      }
+
+      detectedPoints.forEach((pt, idx) => {
+        const px = pt.x * cw;
+        const py = pt.y * ch;
+        const num = idx + 1;
+
+        // Subtle bounding ring
+        overlayCtx.beginPath();
+        overlayCtx.arc(px, py, 16, 0, Math.PI * 2);
+        overlayCtx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        overlayCtx.lineWidth = 2;
+        overlayCtx.stroke();
+
+        // Dark pill badge like screenshot
+        overlayCtx.beginPath();
+        overlayCtx.arc(px, py, 13, 0, Math.PI * 2);
+        overlayCtx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        overlayCtx.fill();
+
+        // Number Text
+        overlayCtx.fillStyle = '#ffffff';
+        overlayCtx.font = 'bold 12px sans-serif';
+        overlayCtx.textAlign = 'center';
+        overlayCtx.textBaseline = 'middle';
+        overlayCtx.fillText(num, px, py);
+      });
+    }
+
+    function drawCoverImage(ctx, img, cw, ch) {
+      const iw = img.width;
+      const ih = img.height;
+      const scale = Math.max(cw / iw, ch / ih);
+      const nw = iw * scale;
+      const nh = ih * scale;
+      const ox = (cw - nw) / 2;
+      const oy = (ch - nh) / 2;
+      ctx.drawImage(img, ox, oy, nw, nh);
+    }
+
+    // Freeze / Unfreeze for Tap Editing
+    function toggleFreeze() {
+      const btn = document.getElementById('freezeBtn');
+      const clearBtn = document.getElementById('clearBtn');
+
+      if (!isFrozen) {
+        // Capture current video frame
+        const snap = document.createElement('canvas');
+        snap.width = video.videoWidth;
+        snap.height = video.videoHeight;
+        snap.getContext('2d').drawImage(video, 0, 0);
+        frozenImage = snap;
+        isFrozen = true;
+
+        btn.textContent = '▶ Resume Live';
+        btn.classList.add('frozen');
+        clearBtn.style.display = 'flex';
+        showStatus('Frozen • Tap object to Add, tap number to Remove');
+        drawOverlay();
+      } else {
+        isFrozen = false;
+        frozenImage = null;
+        btn.textContent = '⏸ Freeze & Edit';
+        btn.classList.remove('frozen');
+        clearBtn.style.display = 'none';
+        overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+        showStatus('Live Camera Auto-Counting');
+      }
+    }
+
+    async function runSingleDetectionOnFrozen() {
+      if (!frozenImage) return;
+      await detectFromSource(frozenImage);
+      drawOverlay();
+    }
+
+    // Tap to Add or Remove when Frozen
+    overlayCanvas.addEventListener('click', (e) => {
+      if (!isFrozen) {
+        showStatus('Tap "Freeze & Edit" first to add/remove points');
+        return;
+      }
+      const rect = overlayCanvas.getBoundingClientRect();
+      const clickX = (e.clientX - rect.left) / rect.width;
+      const clickY = (e.clientY - rect.top) / rect.height;
+
+      // Check if user tapped near an existing number to remove it
+      const hitRadius = 24 / rect.width;
+      const existingIdx = detectedPoints.findIndex(pt => {
+        const dx = pt.x - clickX;
+        const dy = pt.y - clickY;
+        return Math.hypot(dx, dy) < hitRadius;
+      });
+
+      if (existingIdx !== -1) {
+        detectedPoints.splice(existingIdx, 1);
+      } else {
+        detectedPoints.push({ x: clickX, y: clickY, r: 0.02 });
+      }
+
+      document.getElementById('totalCount').textContent = detectedPoints.length;
+      drawOverlay();
+    });
+
+    function clearPoints() {
+      detectedPoints = [];
+      document.getElementById('totalCount').textContent = '0';
+      drawOverlay();
+    }
+
+    // Save Snapshot with Numbers
+    function saveSnapshot() {
+      const out = document.createElement('canvas');
+      out.width = overlayCanvas.width;
+      out.height = overlayCanvas.height;
+      const oCtx = out.getContext('2d');
+
+      if (isFrozen && frozenImage) {
+        drawCoverImage(oCtx, frozenImage, out.width, out.height);
+      } else {
+        drawCoverImage(oCtx, video, out.width, out.height);
+      }
+      oCtx.drawImage(overlayCanvas, 0, 0);
+
+      // Add Total Count Watermark
+      oCtx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      oCtx.fillRect(16, 16, 170, 44);
+      oCtx.fillStyle = '#fff';
+      oCtx.font = 'bold 18px sans-serif';
+      oCtx.fillText('Total Count: ' + detectedPoints.length, 28, 44);
+
+      const link = document.createElement('a');
+      link.download = `count-${detectedPoints.length}-${Date.now()}.png`;
+      link.href = out.toDataURL('image/png');
+      link.click();
+      showStatus('Image saved!');
+    }
+  </script>
+</body>
+</html>
